@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Release pipeline: on a v* tag — build sdist+wheel and the Windows exe,
+# publish to PyPI via Trusted Publishing (OIDC, no tokens; attestations are
+# automatic), then create the GitHub Release with everything attached.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist + wheel
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package + PyInstaller
+        run: python -m pip install -e . pyinstaller
+      - name: Build one-file exe
+        run: |
+          python -c "open('_entry.py','w').write('import sys\nfrom kfn2mp4.cli import main\nsys.exit(main())\n')"
+          pyinstaller --onefile --name kfn2mp4 _entry.py
+      - name: Smoke test the exe
+        run: |
+          dist\kfn2mp4.exe --version
+          python -c "import sys; sys.path.insert(0,'tests'); import _synth as S; open('t.kfn','wb').write(S.simple_kfnb(S.make_songini(text=[([0],'x')]), audio=S.make_mp3()))"
+          dist\kfn2mp4.exe t.kfn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/kfn2mp4.exe
+
+  publish-pypi:
+    needs: [build-dist, build-exe]     # publish only if everything built
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/kfn2mp4
+    permissions:
+      id-token: write                  # mandatory for trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: [publish-pypi]              # never release without the package published
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                  # create the release + upload assets
+    steps:
+      - uses: actions/checkout@v4      # gh needs a repo context
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: exe/
+      - name: Create GitHub Release with assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "kfn2mp4 $GITHUB_REF_NAME" \
+            --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md) for the full changelog." \
+            --generate-notes \
+            dist/* exe/kfn2mp4.exe

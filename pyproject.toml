@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=77"]        # >=77 for PEP 639 SPDX license expressions
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kfn2mp4"
+dynamic = ["version"]                # single-sourced from kfn2mp4.__version__
+description = "Convert KaraFun KFN karaoke files to MP4 with synchronized lyrics"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Łukasz Nowak", email = "lukasz@nowak.io" }]
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["karaoke", "kfn", "karafun", "mp4", "ffmpeg", "subtitles", "ass", "lyrics"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Multimedia :: Sound/Audio",
+]
+dependencies = [
+    "cryptography>=3.4",
+    "tqdm>=4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-cov>=4"]
+
+[project.urls]
+Homepage = "https://github.com/lukenowak/kfn2mp4"
+Repository = "https://github.com/lukenowak/kfn2mp4"
+Issues = "https://github.com/lukenowak/kfn2mp4/issues"
+Changelog = "https://github.com/lukenowak/kfn2mp4/blob/main/CHANGELOG.md"
+
+[project.scripts]
+kfn2mp4 = "kfn2mp4.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "kfn2mp4.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["kfn2mp4*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["kfn2mp4"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

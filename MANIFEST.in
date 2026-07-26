@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ship a complete, runnable source distribution: the full test suite (it is
+# fully synthetic — no sample files needed), the format docs, and the tools.
+graft tests
+graft docs
+graft tools
+include CHANGELOG.md
+global-exclude __pycache__ *.py[cod]
