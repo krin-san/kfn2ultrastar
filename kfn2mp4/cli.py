@@ -94,6 +94,17 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _strip_windows_arg_quote(s: str) -> str:
+    """Drop a stray trailing double-quote from a path argument on Windows.
+
+    A trailing backslash before the closing quote (``-O "dir\\"``) is parsed by the
+    Windows C runtime as an escaped quote, so the program receives ``dir"`` — and
+    ``"`` is not a legal filename character. Strip it. `"` is never valid in a
+    Windows path, so this only ever repairs the mistake.
+    """
+    return s.rstrip('"') if s else s
+
+
 def _expand_inputs(patterns):
     """Expand shell-style globs in the input arguments.
 
@@ -404,6 +415,12 @@ def main(argv=None) -> int:
     def vlog(msg):
         if args.verbose:
             print(msg, file=sys.stderr)
+
+    if os.name == "nt":     # repair paths mangled by a trailing "\" before a quote
+        args.output = _strip_windows_arg_quote(args.output)
+        args.output_dir = _strip_windows_arg_quote(args.output_dir)
+        args.extract_only = _strip_windows_arg_quote(args.extract_only)
+        args.input = [_strip_windows_arg_quote(p) for p in args.input]
 
     if args.logo and not os.path.isfile(args.logo):
         print(f"error: --logo {args.logo}: file not found", file=sys.stderr)

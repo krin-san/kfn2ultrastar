@@ -35,6 +35,22 @@ def test_expand_inputs_passes_real_paths_through(tmp_path):
     assert cli._expand_inputs([p]) == [p]
 
 
+def test_strip_windows_arg_quote():
+    assert cli._strip_windows_arg_quote('..\\out CONVERTED"') == "..\\out CONVERTED"
+    assert cli._strip_windows_arg_quote("out/") == "out/"        # untouched
+    assert cli._strip_windows_arg_quote(None) is None
+
+
+def test_windows_trailing_quote_output_dir_repaired(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.os, "name", "nt")                    # simulate Windows
+    outs = []
+    monkeypatch.setattr(cli, "render", lambda *a, **k: outs.append(a[2]) or a[2])
+    rc = cli.main([str(_write_kfnb(tmp_path)), "-O", str(tmp_path / "conv") + '"'])
+    assert rc == 0
+    assert outs[0].startswith(str(tmp_path / "conv"))            # no stray quote
+    assert os.path.isdir(tmp_path / "conv")
+
+
 def test_main_expands_glob_and_converts_each(tmp_path, monkeypatch):
     outs = []
     monkeypatch.setattr(cli, "render", lambda *a, **k: outs.append(a[2]) or a[2])

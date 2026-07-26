@@ -6,6 +6,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-07-26
+
+### Fixed
+- Windows: a path argument mangled by a trailing `\` before the closing quote
+  (e.g. `-O "dir\"` → the program receives `dir"`, an illegal path) is now
+  repaired instead of crashing with `WinError 123`.
+
 ## [0.1.0] - 2026-07-26
 
 First public release.
@@ -40,5 +47,6 @@ First public release.
   ~86% branch coverage enforced in CI on Linux and Windows across
   Python 3.9–3.12.
 
-[Unreleased]: https://github.com/lukenowak/kfn2mp4/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lukenowak/kfn2mp4/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/lukenowak/kfn2mp4/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/lukenowak/kfn2mp4/releases/tag/v0.1.0
