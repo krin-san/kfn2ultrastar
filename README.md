@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # kfn2mp4
 
+> ⚠️ **Superseded by [karavox](https://github.com/lukenowak/karavox)** — an open karaoke
+> format and toolkit importing KFN, CD+Graphics and MIDI karaoke. kfn2mp4 remains
+> functional but gets no further development.
+
 [![CI](https://github.com/lukenowak/kfn2mp4/actions/workflows/ci.yml/badge.svg)](https://github.com/lukenowak/kfn2mp4/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/lukenowak/kfn2mp4?include_prereleases)](https://github.com/lukenowak/kfn2mp4/releases)
 [![License: GPL-3.0-or-later](https://img.shields.io/github/license/lukenowak/kfn2mp4)](https://github.com/lukenowak/kfn2mp4/blob/main/LICENSE)
