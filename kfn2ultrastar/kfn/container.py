@@ -13,6 +13,7 @@ All integers are little-endian.
 """
 from __future__ import annotations
 
+import codecs
 import struct
 import zipfile
 from dataclasses import dataclass, field
@@ -21,10 +22,12 @@ from typing import Dict, List, Optional
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from . import kfn3
-from .encoding import decode_filename, decode_text
+from .encoding import DEFAULT_CODEPAGE, decode_filename, decode_text, detect_codepage
 from .model import Entry, FileType
 
 _ZERO_KEY = b"\x00" * 16
+# Unencrypted files store zeros or spaces in FLID.
+_NO_KEY_BYTES = frozenset(b"\x00 ")
 
 
 class KfnError(Exception):
@@ -49,6 +52,8 @@ class Container:
     # KFN3 only: entry offsets index this decompressed payload, not ``raw``.
     payload: Optional[bytes] = None
     kfn3_body: Optional[kfn3.Kfn3Body] = None
+    # Legacy codepage for this file's non-UTF-8 text (see encoding.detect_codepage).
+    codepage: str = DEFAULT_CODEPAGE
 
     @property
     def is_kfn3(self) -> bool:
@@ -56,27 +61,31 @@ class Container:
 
     # -- construction -------------------------------------------------------
     @classmethod
-    def open(cls, path: str) -> "Container":
+    def open(cls, path: str, encoding: Optional[str] = None) -> "Container":
         with open(path, "rb") as fh:
             data = fh.read()
-        return cls.from_bytes(data)
+        return cls.from_bytes(data, encoding)
 
     @classmethod
-    def from_bytes(cls, data: bytes) -> "Container":
+    def from_bytes(cls, data: bytes, encoding: Optional[str] = None) -> "Container":
+        """Parse a KFN file. ``encoding`` overrides the detected legacy codepage."""
         sig = data[:4]
         if sig == b"KFNB":
-            return _parse_kfnb(data)
-        if sig[:2] == b"PK":
-            return _parse_zip(data)
-        if sig == b"KFN3":
-            return _parse_kfn3(data)
-        raise UnsupportedFormat(f"Unknown signature {sig!r}; not a KFN file.")
+            container = _parse_kfnb(data)
+        elif sig[:2] == b"PK":
+            container = _parse_zip(data)
+        elif sig == b"KFN3":
+            container = _parse_kfn3(data)
+        else:
+            raise UnsupportedFormat(f"Unknown signature {sig!r}; not a KFN file.")
+        _apply_codepage(container, encoding)
+        return container
 
     # -- lookups ------------------------------------------------------------
     def header_text(self, tag: str, default: str = "") -> str:
         val = self.headers.get(tag)
         if isinstance(val, bytes):
-            return decode_text(val)
+            return decode_text(val, self.codepage)
         if isinstance(val, str):
             return val
         return default
@@ -90,10 +99,16 @@ class Container:
         return None
 
     def songini_entry(self) -> Optional[Entry]:
-        for e in self.entries:
-            if e.type == FileType.SONGINI or e.name.lower().endswith("song.ini"):
-                return e
-        return None
+        """The entry named Song.ini, else the first of type SONGINI.
+
+        Some files carry a second type-1 entry, e.g. a plain-text lyric sheet.
+        """
+        def named(e: Entry) -> bool:
+            name = e.name or e.raw_name.decode("latin-1")   # raw: names not decoded yet
+            return name.lower().replace("\\", "/").rsplit("/", 1)[-1] == "song.ini"
+
+        candidates = [e for e in self.entries if e.type == FileType.SONGINI or named(e)]
+        return next((e for e in candidates if named(e)), candidates[0] if candidates else None)
 
     def audio_entries(self) -> List[Entry]:
         return [e for e in self.entries if e.is_audio]
@@ -125,7 +140,9 @@ class Container:
                 f"at offset {entry._abs_offset} but only {len(blob)} are present "
                 f"(is the file still being copied?)."
             )
-        if entry.encrypted and self.flid != _ZERO_KEY:
+        if entry.encrypted:
+            if self.flid == _ZERO_KEY:
+                raise KfnError(f"'{entry.name}' is encrypted but the file has no key (FLID).")
             blob = _aes_ecb_decrypt(self.flid, blob)
         return blob[: entry.length_out]
 
@@ -168,7 +185,8 @@ def _parse_kfnb(data: bytes) -> Container:
         p += 20
         entries.append(
             Entry(
-                name=decode_filename(raw_name),
+                name="",               # decoded once the codepage is known
+                raw_name=raw_name,
                 type=FileType(typ),
                 length_out=length_out,
                 offset=offset,
@@ -183,10 +201,30 @@ def _parse_kfnb(data: bytes) -> Container:
 
     complete = all(e._abs_offset + e.length_in <= len(data) for e in entries)
     flid = headers.get("FLID")
-    flid_bytes = flid if isinstance(flid, bytes) and len(flid) == 16 else _ZERO_KEY
+    is_key = isinstance(flid, bytes) and len(flid) == 16 and not set(flid) <= _NO_KEY_BYTES
+    flid_bytes = flid if is_key else _ZERO_KEY
     return Container(
         raw=data, headers=headers, entries=entries, flid=flid_bytes, complete=complete
     )
+
+
+def _apply_codepage(container: Container, encoding: Optional[str]) -> None:
+    """Choose the file's legacy codepage, then decode KFNB entry names with it."""
+    if encoding:
+        container.codepage = codecs.lookup(encoding).name   # LookupError on a bad name
+    else:
+        blobs = [e.raw_name for e in container.entries if e.raw_name]
+        blobs += [v for k, v in container.headers.items() if isinstance(v, bytes) and k != "FLID"]
+        ini = container.songini_entry()
+        if ini is not None:
+            try:
+                blobs.append(container.read(ini))
+            except KfnError:
+                pass   # truncated or keyless: decode without it, read() reports it later
+        container.codepage = detect_codepage(blobs)
+    for e in container.entries:
+        if e.raw_name:
+            e.name = decode_filename(e.raw_name, container.codepage)
 
 
 # ---------------------------------------------------------------------------

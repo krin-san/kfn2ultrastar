@@ -8,19 +8,19 @@ on:
   push:
     tags: ["v*"]
 
+env:
+  MISE_LOCKED: "1"   # install exactly the python/uv pinned in mise.lock
+
 jobs:
   build-dist:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: jdx/mise-action@v5
       - name: Build sdist + wheel
         run: |
-          python -m pip install build twine
-          python -m build
-          python -m twine check dist/*
+          uv build
+          uvx twine check dist/*
       - uses: actions/upload-artifact@v4
         with:
           name: python-dist
@@ -30,31 +30,29 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install package + PyInstaller
-        run: python -m pip install -e . pyinstaller
+      - uses: jdx/mise-action@v5
+      - name: Install locked dependencies
+        run: uv sync --locked --no-dev
       - name: Build one-file exe
         run: |
-          python -c "open('_entry.py','w').write('import sys\nfrom kfn2mp4.cli import main\nsys.exit(main())\n')"
-          pyinstaller --onefile --name kfn2mp4 _entry.py
+          uv run --no-dev python -c "open('_entry.py','w').write('import sys\nfrom kfn2ultrastar.cli import main\nsys.exit(main())\n')"
+          uv run --no-dev --with pyinstaller pyinstaller --onefile --name kfn2ultrastar _entry.py
       - name: Smoke test the exe
         run: |
-          dist\kfn2mp4.exe --version
-          python -c "import sys; sys.path.insert(0,'tests'); import _synth as S; open('t.kfn','wb').write(S.simple_kfnb(S.make_songini(text=[([0],'x')]), audio=S.make_mp3()))"
-          dist\kfn2mp4.exe t.kfn
+          dist\kfn2ultrastar.exe --version
+          uv run --no-dev python -c "from kfn2ultrastar.kfn import synth as S; open('t.kfn','wb').write(S.simple_kfnb(S.make_songini(text=[([0],'x')]), audio=S.make_mp3()))"
+          dist\kfn2ultrastar.exe t.kfn -o out
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: dist/kfn2mp4.exe
+          path: dist/kfn2ultrastar.exe
 
   publish-pypi:
     needs: [build-dist, build-exe]     # publish only if everything built
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/kfn2mp4
+      url: https://pypi.org/p/kfn2ultrastar
     permissions:
       id-token: write                  # mandatory for trusted publishing
     steps:
@@ -84,7 +82,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            --title "kfn2mp4 $GITHUB_REF_NAME" \
+            --title "kfn2ultrastar $GITHUB_REF_NAME" \
             --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md) for the full changelog." \
             --generate-notes \
-            dist/* exe/kfn2mp4.exe
+            dist/* exe/kfn2ultrastar.exe

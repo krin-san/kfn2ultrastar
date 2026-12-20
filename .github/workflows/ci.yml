@@ -5,6 +5,9 @@ on:
   push:
   pull_request:
 
+env:
+  MISE_LOCKED: "1"   # install exactly the python/uv pinned in mise.lock
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -12,43 +15,33 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.9", "3.11", "3.12"]
+        python: ["3.14", "3.15"]   # every minor allowed by requires-python
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install ffmpeg (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Install ffmpeg (Windows)
-        if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
-      - name: Install package (with dev extras)
-        run: python -m pip install -e .[dev]
+      - uses: jdx/mise-action@v5   # uv (and the default python) from mise.toml / mise.lock
+      # --python overrides mise's UV_PYTHON; uv fetches other versions itself
+      - name: Install locked dependencies
+        run: uv sync --locked --python ${{ matrix.python }}
       - name: Run tests with coverage
-        run: pytest -q --cov=kfn2mp4 --cov-report=term-missing --cov-fail-under=85
+        run: uv run --python ${{ matrix.python }} pytest -q --cov=kfn2ultrastar --cov-report=term-missing --cov-fail-under=85
 
   windows-exe:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install package + PyInstaller
-        run: python -m pip install -e . pyinstaller
+      - uses: jdx/mise-action@v5
+      - name: Install locked dependencies
+        run: uv sync --locked --no-dev
       - name: Build one-file exe
         run: |
-          python -c "open('_entry.py','w').write('import sys\nfrom kfn2mp4.cli import main\nsys.exit(main())\n')"
-          pyinstaller --onefile --name kfn2mp4 _entry.py
-      - name: Smoke test the exe (no ffmpeg needed for report mode)
+          uv run --no-dev python -c "open('_entry.py','w').write('import sys\nfrom kfn2ultrastar.cli import main\nsys.exit(main())\n')"
+          uv run --no-dev --with pyinstaller pyinstaller --onefile --name kfn2ultrastar _entry.py
+      - name: Smoke test the exe
         run: |
-          dist\kfn2mp4.exe --version
-          python -c "import sys; sys.path.insert(0,'tests'); import _synth as S; open('t.kfn','wb').write(S.simple_kfnb(S.make_songini(text=[([0],'x')]), audio=S.make_mp3()))"
-          dist\kfn2mp4.exe t.kfn
-          dist\kfn2mp4.exe t.kfn --json
+          dist\kfn2ultrastar.exe --version
+          uv run --no-dev python -c "from kfn2ultrastar.kfn import synth as S; open('t.kfn','wb').write(S.simple_kfnb(S.make_songini(text=[([0],'x')]), audio=S.make_mp3()))"
+          dist\kfn2ultrastar.exe t.kfn -o out
       - uses: actions/upload-artifact@v4
         with:
-          name: kfn2mp4-windows-exe
-          path: dist/kfn2mp4.exe
+          name: windows-exe
+          path: dist/kfn2ultrastar.exe

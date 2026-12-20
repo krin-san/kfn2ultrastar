@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Data-model dataclasses, enums, and derived properties."""
-from kfn2mp4.model import (
-    Background, FileType, Line, Style, Syllable, Timeline,
-    BRAND_SUNG, BRAND_UNSUNG, BRAND_OUTLINE,
+from kfn2ultrastar.kfn.model import (
+    Background, FileType, Line, Syllable, Timeline,
 )
 
 
@@ -39,10 +38,3 @@ def test_background_kind():
     assert Background(image_sequence=[("a.jpg", 0), ("b.jpg", 500)]).kind == "sequence"
     # video wins over any images
     assert Background(video_name="v.avi", image_sequence=[("a.jpg", 0)]).kind == "video"
-
-
-def test_style_defaults_are_brand_palette():
-    s = Style()
-    assert s.color_sung == BRAND_SUNG
-    assert s.color_unsung == BRAND_UNSUNG
-    assert s.outline == BRAND_OUTLINE

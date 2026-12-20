@@ -1,9 +1,19 @@
 # Python
 __pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
 .coverage
+.coverage.*
+.env
+.ipynb_checkpoints
+.mypy_cache/
+.nox/
+.pytest_cache/
+.tox/
+*.egg
+*.egg-info/
+*.py[cod]
+*.so
+*$py.class
+env/
 htmlcov/
 
 # Environments / build
@@ -19,3 +29,54 @@ dist/
 *.exe
 *.zip
 out/
+
+# Synthetic test fixtures are ours and must be committed
+!tests/fixtures/*.kfn
+
+### macOS
+# Finder metadata
+.DS_Store
+
+# Thumbnails
+._*
+
+# Custom folder icons
+Icon
+
+# Volume root files
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+### Windows
+# Windows thumbnail cache files
+Thumbs.db
+
+# Folder config file
+[Dd]esktop.ini
+
+# Recycle Bin used on file shares
+$RECYCLE.BIN/
+
+# Windows shortcuts
+*.lnk
+
+### Linux
+# Backup files
+*~
+
+# Temporary files from deleted open files
+.fuse_hidden*
+
+# KDE directory preferences
+.directory
+
+# Linux trash folder
+.Trash-*
+
+# NFS temporary files
+.nfs*

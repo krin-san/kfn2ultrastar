@@ -10,9 +10,9 @@ import zlib
 
 import pytest
 
-from kfn2mp4 import kfn3
-from kfn2mp4.container import Container, UnsupportedFormat
-from kfn2mp4.model import FileType
+from kfn2ultrastar.kfn import kfn3
+from kfn2ultrastar.kfn.container import Container, UnsupportedFormat
+from kfn2ultrastar.kfn.model import FileType
 
 CHUNK_RAW = kfn3.FULL_CHUNK_RAW
 

@@ -3,8 +3,8 @@
 import pytest
 
 import _synth as S
-from kfn2mp4.container import Container, KfnError, UnsupportedFormat
-from kfn2mp4.model import FileType
+from kfn2ultrastar.kfn.container import Container, KfnError, UnsupportedFormat
+from kfn2ultrastar.kfn.model import FileType
 
 
 def _entries(**kw):
@@ -97,3 +97,29 @@ def test_kfn3_dispatch():
 def test_unknown_signature_rejected():
     with pytest.raises(UnsupportedFormat):
         Container.from_bytes(b"XXXX" + b"\x00" * 2048)
+
+
+def test_kfnb_space_filled_flid_means_unencrypted():
+    # Real unencrypted files store 16 spaces (or zeros) in FLID.
+    c = Container.from_bytes(S.make_kfnb(_entries(), flid=b" " * 16))
+    assert c.flid == b"\x00" * 16
+    assert c.read(c.find("track.mp3")) == S.make_mp3()
+
+
+@pytest.mark.parametrize("flid", [b"\x00" * 16, b" " * 16])
+def test_kfnb_encrypted_entry_without_key_raises(flid):
+    c = Container.from_bytes(S.make_kfnb(_entries(enc_ini=True), flid=flid))  # opening still works
+    with pytest.raises(KfnError, match="no key"):
+        c.read(c.songini_entry())
+    assert c.read(c.find("track.mp3")) == S.make_mp3()   # plain entries stay readable
+
+
+def test_songini_prefers_entry_named_song_ini():
+    # Real files may carry a second type-1 entry, e.g. a plain-text lyric sheet first.
+    ini = S.make_songini(text=[([0], "x")])
+    c = Container.from_bytes(S.make_kfnb([
+        ("LYRICS.TXT", FileType.SONGINI, b"just text", False),
+        ("Song.ini", FileType.SONGINI, ini, False),
+    ]))
+    assert c.songini_entry() is c.find("Song.ini")
+    assert c.read(c.songini_entry()) == ini

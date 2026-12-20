@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Łukasz Nowak
 
-"""Parse the decrypted Song.ini into a lyric timeline, style, and background.
+"""Parse the decrypted Song.ini into a lyric timeline and background.
 
 The lyric model follows the Spivak player's rules (validated against real files):
 
@@ -15,13 +15,16 @@ The lyric model follows the Spivak player's rules (validated against real files)
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from .container import Container
 from .encoding import decode_ini
-from .model import Background, Line, Style, Syllable, Timeline
+from .model import Background, Line, Syllable, Timeline
+
+log = logging.getLogger(__name__)
 
 # A trailing syllable with no following mark gets this much display time.
 _TAIL_MS = 600
@@ -37,7 +40,6 @@ _ID_VIDEO_BG = (62,)
 @dataclass
 class ParsedSong:
     timeline: Timeline
-    style: Style
     background: Background
 
 
@@ -61,24 +63,6 @@ def parse_ini(text: str) -> List[Section]:
             k, v = line.split("=", 1)
             cur[k] = v
     return sections
-
-
-def parse_color(s: str, default: Tuple[int, int, int]) -> Tuple[int, int, int]:
-    """Parse a KaraFun colour to an (r, g, b) tuple.
-
-    8-digit values are ``#AABBGGRR`` (Windows order); 6-digit are ``#RRGGBB``.
-    Alpha is ignored — lyric text is always rendered opaque.
-    """
-    s = s.strip().lstrip("#")
-    try:
-        if len(s) == 8:  # AABBGGRR
-            bb, gg, rr = int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16)
-            return (rr, gg, bb)
-        if len(s) == 6:  # RRGGBB
-            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
-    except ValueError:
-        pass
-    return default
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +124,12 @@ def _build_lines(layer: Dict[str, str]) -> List[Line]:
         for frag in tokenize_line(text):
             fragments.append((frag, li))
 
+    if len(marks) != len(fragments):
+        # Real files end with junk marks, or with lines that were never synced.
+        extra = abs(len(marks) - len(fragments))
+        what = "sync marks" if len(marks) > len(fragments) else "unsynced syllables"
+        log.warning("%d sync marks for %d syllables: dropping %d trailing %s",
+                    len(marks), len(fragments), extra, what)
     n = min(len(fragments), len(marks))  # drop trailing untimed fragments
     # Assign start times, then end = next mark's start (globally), capped.
     lines: Dict[int, Line] = {}
@@ -232,20 +222,6 @@ def _extract_background(sections: List[Section]) -> Background:
     return Background()
 
 
-def _extract_style(layer: Optional[Dict[str, str]]) -> Style:
-    style = Style()
-    if not layer:
-        return style
-    font = layer.get("Font", "")
-    if "*" in font:
-        style.font_name = font.split("*", 1)[0].strip() or style.font_name
-    elif font:
-        style.font_name = font.strip()
-    style.color_sung = parse_color(layer.get("ActiveColor", ""), style.color_sung)
-    style.color_unsung = parse_color(layer.get("InactiveColor", ""), style.color_unsung)
-    return style
-
-
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
@@ -253,7 +229,7 @@ def parse_song(container: Container) -> ParsedSong:
     ini_entry = container.songini_entry()
     if ini_entry is None:
         raise ValueError("No Song.ini found in container.")
-    sections = parse_ini(decode_ini(container.read(ini_entry)))
+    sections = parse_ini(decode_ini(container.read(ini_entry), container.codepage))
 
     general = next((b for n, b in sections if n == "General"), {})
     layers = _pick_text_layers(sections)
@@ -283,6 +259,5 @@ def parse_song(container: Container) -> ParsedSong:
     )
     return ParsedSong(
         timeline=timeline,
-        style=_extract_style(layers[0] if layers else None),
         background=_extract_background(sections),
     )

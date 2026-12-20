@@ -3,7 +3,7 @@
 import struct
 
 import _synth as S
-from kfn2mp4 import kfn3
+from kfn2ultrastar.kfn import kfn3
 
 
 def _gif():

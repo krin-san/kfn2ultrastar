@@ -63,8 +63,14 @@ Parsing **stops at the field named `ENDH`** (serialized as `ENDH 01 FF FF FF FF`
 | `IDUS` `SFTV` `MUSL` `ANME` `TYPE` | — | Misc / less documented (`MUSL` = music length in seconds) |
 
 **Encoding note:** header metadata strings are usually UTF-8; directory *filenames* are often a
-legacy OEM codepage (Windows-1250 in the Central-European samples), **not** UTF-8. This tool
-decodes per context (`kfn2mp4/encoding.py`).
+legacy Windows codepage (Windows-1250 in Central-European samples, Windows-1251 in Cyrillic
+ones), **not** UTF-8. The same goes for filename-valued `Song.ini` lines (`Source=`, `LibImage=`,
+`VideoFile=`, ...), while lyrics stay UTF-8, so one file mixes encodings. The `LANG` header does
+not identify the codepage (Russian songs say `EN`). This tool decodes per line, UTF-8 first, and
+picks one fallback codepage per file from the script of its UTF-8 text
+(`kfn2ultrastar/kfn/encoding.py`).
+
+`FLID` holds the AES key; unencrypted files store 16 zero bytes **or 16 spaces** there.
 
 ## 3. Directory table
 
@@ -118,7 +124,7 @@ Text1=
 Text2=Ngài biết rõ
 ```
 
-Merge & tokenization rules (`kfn2mp4/songini.py`):
+Merge & tokenization rules (`kfn2ultrastar/kfn/songini.py`):
 
 - **Timing unit is centiseconds:** `time_ms = sync * 10`.
 - **Timing and text are stored separately and merged positionally:** each successive `Sync` mark
@@ -145,9 +151,8 @@ video, font, active/inactive colours, trajectory).
 **Animation entries** (`Anim#=<time>|<Action>,…`) include `ChgBgImg:LibImage=…` (timed slideshow),
 `ChgColColor=…`, `ChgAlphaBlending=…`, `ChgTrajectory=…`, etc.
 
-kfn2mp4 honours a **subset**: the background (image / timed image-sequence / video), the
-active/inactive lyric colours, the font, and syllable-highlight timing. The richer
-trajectory/sprite/Milkdrop animations are not reproduced.
+kfn2ultrastar uses only the syllable timing and the background (first image or video, written as
+`#BACKGROUND`/`#VIDEO`). Colours, fonts and trajectory/sprite/Milkdrop animations are ignored.
 
 ## 7. Embedded media
 

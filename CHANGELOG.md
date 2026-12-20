@@ -6,6 +6,40 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Forked from kfn2mp4 0.1.1 as **kfn2ultrastar**.
+
+### Added
+- `kfn2ultrastar` command: converts KFN files (encrypted or not) into UltraStar song
+  folders — unpitched `F`/`R` notes at 10 ms resolution, embedded files extracted,
+  `--drop` to skip file types, `--encoding` override, batch mode over folder trees.
+  Song folders are named after the KFN file and keep the input's subfolder layout.
+  One colored status line per file (`✓`/`!`/`✗`, warnings beneath), then a summary.
+  `--no-duets` fails duets instead of converting only their first voice.
+  The extracted `Song.ini` is rewritten as UTF-8, its legacy-codepage lines included.
+- `kfn2ultrastar.kfn.synth`: the synthetic KFN/Song.ini/media builders, importable for tests.
+- Committed synthetic fixtures `tests/fixtures/{encrypted,decrypted}.kfn`.
+- Warning when a lyric layer's sync marks and syllables don't match up.
+
+### Removed
+- The MP4 renderer and everything only it needed: the `kfn2mp4` command and exe, ASS
+  subtitle generation, CD+Graphics and MIDI support, `--check`/`--report`/probe output,
+  lyric colour/font parsing, the `tqdm` dependency and ffmpeg in CI.
+
+### Changed
+- The KFN reader moved from the `kfn2mp4` package to `kfn2ultrastar.kfn`.
+- The legacy codepage of non-UTF-8 text (directory names, `Source=`-style lines) is
+  detected per file instead of hardcoded cp1250, so Cyrillic and other non-Central-European
+  file names decode correctly. `Container.open()`/`from_bytes()` take an `encoding` override.
+- Requires Python 3.14+. Tooling pinned with mise (`mise.toml`/`mise.lock`) and uv (`uv.lock`).
+
+### Fixed
+- File names taken from KFN content are made safe on every OS: Windows device names
+  (`CON`, `NUL.txt`, ...) get a `_`, control and invisible format characters (e.g. bidi
+  overrides) are removed, and names are trimmed to 240 bytes.
+- A `FLID` of 16 spaces (as stored by real unencrypted files) is no longer used as a key.
+- Reading an entry flagged encrypted in a file with no key raises `KfnError` instead of
+  returning ciphertext.
+
 ## [0.1.1] - 2026-07-26
 
 ### Fixed

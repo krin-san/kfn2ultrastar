@@ -1,0 +1,11 @@
+[tools]
+python = "3.14" # must match requires-python in pyproject.toml
+uv = "latest"   # exact version pinned in mise.lock
+
+[env]
+# Make uv use mise's interpreter instead of downloading its own.
+UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
+
+[settings]
+lockfile = true
+python.uv_venv_auto = "create|source"

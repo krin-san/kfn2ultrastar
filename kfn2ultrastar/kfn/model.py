@@ -38,6 +38,7 @@ class Entry:
     length_in: int           # stored size (encrypted -> multiple of 16)
     encrypted: bool
     _abs_offset: int = 0     # absolute offset in the file (filled by the parser)
+    raw_name: bytes = b""    # KFNB name as stored; ``name`` is its decoded form
 
     @property
     def is_audio(self) -> bool:
@@ -79,25 +80,6 @@ class Line:
     @property
     def text(self) -> str:
         return "".join(s.text for s in self.syllables)
-
-
-# Default brand palette (sung / unsung / outline / accent).
-BRAND_SUNG = (240, 216, 72)      # gold  #F0D848
-BRAND_UNSUNG = (240, 240, 240)   # white #F0F0F0
-BRAND_OUTLINE = (0, 0, 0)        # black
-BRAND_ACCENT = (240, 48, 48)     # red   #F03030 (accent, held in reserve)
-
-
-@dataclass
-class Style:
-    """Lyric text styling. Defaults are the brand palette."""
-
-    font_name: str = "Arial"
-    font_size: int = 40
-    # RGB tuples (r, g, b); rendering converts to ASS colours.
-    color_sung: tuple = BRAND_SUNG        # highlighted / already-sung
-    color_unsung: tuple = BRAND_UNSUNG    # not yet sung
-    outline: tuple = BRAND_OUTLINE
 
 
 @dataclass

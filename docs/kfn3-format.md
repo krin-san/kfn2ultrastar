@@ -6,7 +6,7 @@
 raw-deflate chunks sharing one continuous LZ77 window. This was established by reverse-engineering
 KaraFun Player 2.6.2 against a corpus of real files.
 
-`KFN3` is read natively by `kfn2mp4/kfn3.py` (dispatched from `container.py`, no extra
+`KFN3` is read natively by `kfn2ultrastar/kfn/kfn3.py` (dispatched from `container.py`, no extra
 dependencies). You can reproduce the structural measurements below with:
 
 ```bash
@@ -20,15 +20,13 @@ python3 tools/kfn3_probe_head.py --probes path/to/*.kfn   # re-check the ruled-o
 |------|-------|
 | Container parse, chunk chain, shared-window inflate | done |
 | Member splitting + naming from `[Materials]` | done |
-| `kfnprobe` reporting (chunks, payload, opaque region, trailing) | done |
-| `kfn2mp4` conversion | works for files with a readable body |
-| `--extract-only` | works; salvages whatever validates on partial files |
+| Conversion | works for files with a readable body |
 
-Files that leave the body in the clear convert **end-to-end** (verified on a real file: 31 members
-recovered and named, `Song.ini` → 520 syllables in 113 lines, extracted MP3 matches the real
-song's duration, slideshow background, MP4 out). Files with an obscured first chunk (see
-[The open problem](#the-open-problem)) still yield full **metadata**; `--extract-only` salvages what
-validates, and `kfn2mp4` exits non-zero with a reason rather than rendering something broken.
+Files that leave the body in the clear convert **end-to-end** (verified upstream, in kfn2mp4, on a
+real file: 31 members recovered and named, `Song.ini` → 520 syllables in 113 lines, extracted MP3
+matches the real song's duration). Files with an obscured first chunk (see
+[The open problem](#the-open-problem)) still yield full **metadata**, but conversion fails with a
+reason rather than producing something broken.
 
 ## Format
 

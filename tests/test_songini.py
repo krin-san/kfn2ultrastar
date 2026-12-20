@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Song.ini parsing: tokenisation, sync/text merge, layers, background, colour."""
 import _synth as S
-from kfn2mp4.container import Container
-from kfn2mp4.model import FileType
-from kfn2mp4.songini import parse_song, tokenize_line, parse_color, parse_ini
+from kfn2ultrastar.kfn.container import Container
+from kfn2ultrastar.kfn.model import FileType
+from kfn2ultrastar.kfn.songini import parse_song, tokenize_line, parse_ini
 
 
 def _song(ini: bytes):
@@ -23,13 +23,6 @@ def test_tokenize_underscore_is_space():
 
 def test_tokenize_standalone_underscore_empty():
     assert tokenize_line("clear/_") == ["clear", " "]
-
-
-def test_parse_color_aabbggrr():
-    assert parse_color("#FF0000FF", (0, 0, 0)) == (255, 0, 0)   # BGR order, red
-    assert parse_color("#FFFFFFFF", (0, 0, 0)) == (255, 255, 255)
-    assert parse_color("#000000", (1, 2, 3)) == (0, 0, 0)       # 6-digit RRGGBB
-    assert parse_color("garbage", (7, 7, 7)) == (7, 7, 7)       # fallback
 
 
 def test_parse_ini_sections():
@@ -63,14 +56,6 @@ def test_unsorted_marks_are_sorted():
 def test_blank_and_empty_lines_dropped():
     song = _song(S.make_songini(text=[([10], "real"), ([20], ""), ([30], "_")]))
     assert [ln.text.strip() for ln in song.timeline.lines] == ["real"]
-
-
-def test_style_colours_and_font():
-    song = _song(S.make_songini(text=[([0], "x")], active="#F0F000FF",
-                                inactive="#FFFFFFFF", font="Times New Roman*40"))
-    assert song.style.color_sung == (255, 0, 240)     # magenta (BGR)
-    assert song.style.color_unsung == (255, 255, 255)
-    assert song.style.font_name == "Times New Roman"
 
 
 def test_pick_text_layer_with_most_marks():
@@ -128,3 +113,25 @@ def test_album_year_header_fallback():
 def test_no_text_layer_yields_no_lyrics():
     song = _song(S.make_songini(text=None, background=("image", "p.jpg")))
     assert song.timeline.lines == []
+
+
+def test_sync_count_mismatch_warns(caplog):
+    from kfn2ultrastar.kfn.songini import _build_lines
+    layer = {"Sync0": "10,20,30,40", "TextCount": "1", "Text0": "a/b"}
+    with caplog.at_level("WARNING", logger="kfn2ultrastar.kfn.songini"):
+        lines = _build_lines(layer)
+    assert [s.text for s in lines[0].syllables] == ["a", "b "]
+    assert "dropping 2 trailing sync marks" in caplog.text
+
+    caplog.clear()
+    layer = {"Sync0": "10", "TextCount": "1", "Text0": "a/b/c"}
+    with caplog.at_level("WARNING", logger="kfn2ultrastar.kfn.songini"):
+        _build_lines(layer)
+    assert "dropping 2 trailing unsynced syllables" in caplog.text
+
+
+def test_matching_sync_count_is_silent(caplog):
+    from kfn2ultrastar.kfn.songini import _build_lines
+    with caplog.at_level("WARNING", logger="kfn2ultrastar.kfn.songini"):
+        _build_lines({"Sync0": "10,20", "TextCount": "1", "Text0": "a/b"})
+    assert caplog.text == ""

@@ -32,7 +32,7 @@ import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from kfn2mp4 import kfn3  # noqa: E402
+from kfn2ultrastar.kfn import kfn3  # noqa: E402
 
 # Body prefix of the one sample that leaves its body in the clear.
 CLEAR_PREFIX = bytes.fromhex("320dab2000")
